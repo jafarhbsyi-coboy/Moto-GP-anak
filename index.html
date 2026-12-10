@@ -1,0 +1,246 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotoGP Kids Racing</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial;
+ text-align:center;
+ background:linear-gradient(#70d9ff,#b8f5a5);
+ color:#17345b;
+}
+h1{margin:12px 0 5px}
+.info{
+ display:flex;
+ justify-content:space-around;
+ font-size:19px;
+ font-weight:bold;
+ padding:10px;
+}
+#game{
+ width:100%;
+ max-width:420px;
+ height:540px;
+ margin:auto;
+ position:relative;
+ overflow:hidden;
+ background:#555;
+ border:6px solid white;
+ border-radius:18px;
+}
+.road{
+ position:absolute;
+ width:100%;
+ height:100%;
+ background:repeating-linear-gradient(
+  to bottom,#555 0px,#555 45px,
+  #666 45px,#666 90px);
+}
+.line{
+ position:absolute;
+ left:50%;
+ width:7px;
+ height:100%;
+ transform:translateX(-50%);
+ background:repeating-linear-gradient(
+ to bottom,white 0 45px,transparent 45px 90px);
+ animation:move .5s linear infinite;
+}
+@keyframes move{
+ from{background-position:0 0}
+ to{background-position:0 90px}
+}
+.player{
+ position:absolute;
+ bottom:25px;
+ left:calc(50% - 24px);
+ font-size:48px;
+ transition:left .12s;
+ z-index:3;
+}
+.obstacle{
+ position:absolute;
+ top:-60px;
+ font-size:40px;
+ z-index:3;
+}
+.star{
+ position:absolute;
+ top:-60px;
+ font-size:30px;
+}
+#controls{
+ display:flex;
+ justify-content:center;
+ gap:35px;
+ margin:14px;
+}
+button{
+ border:0;
+ border-radius:15px;
+ padding:15px 30px;
+ background:#ffbd24;
+ color:#24334a;
+ font-size:23px;
+ font-weight:bold;
+ box-shadow:0 4px #c58b13;
+ touch-action:manipulation;
+}
+button:active{transform:translateY(3px);box-shadow:none}
+#start{
+ background:#20b85b;
+ color:white;
+ font-size:20px;
+}
+#message{
+ font-weight:bold;
+ font-size:20px;
+ margin:8px;
+}
+</style>
+</head>
+<body>
+
+<h1>🏍️ MOTOGP KIDS 🏁</h1>
+<p>Balapan Seru Anak Hebat!</p>
+
+<div class="info">
+ <span>⭐ Skor: <b id="score">0</b></span>
+ <span>🏆 Rekor: <b id="best">0</b></span>
+</div>
+
+<div id="game">
+ <div class="road"></div>
+ <div class="line"></div>
+ <div class="player" id="player">🏍️</div>
+</div>
+
+<div id="message">Siap menjadi juara?</div>
+
+<div id="controls">
+ <button id="left">⬅️ KIRI</button>
+ <button id="right">KANAN ➡️</button>
+</div>
+
+<button id="start">▶ MULAI BALAPAN</button>
+
+<script>
+const game=document.getElementById("game");
+const player=document.getElementById("player");
+const scoreText=document.getElementById("score");
+const bestText=document.getElementById("best");
+const message=document.getElementById("message");
+
+let lane=1;
+let score=0;
+let best=Number(localStorage.getItem("motogpBest")||0);
+let running=false;
+let speed=4;
+let objects=[];
+let lastSpawn=0;
+let lastTime=0;
+let animation;
+
+bestText.textContent=best;
+
+function move(dir){
+ if(!running)return;
+ lane=Math.max(0,Math.min(2,lane+dir));
+ player.style.left=
+ `calc(${16.67+lane*33.33}% - 24px)`;
+}
+
+document.getElementById("left").onclick=()=>move(-1);
+document.getElementById("right").onclick=()=>move(1);
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")move(-1);
+ if(e.key==="ArrowRight")move(1);
+});
+
+function spawn(){
+ let obj=document.createElement("div");
+ obj.className=Math.random()<.35?"star":"obstacle";
+ obj.textContent=obj.className==="star"?"⭐":"🚧";
+ let l=Math.floor(Math.random()*3);
+ obj.style.left=`${16.67+l*33.33}%`;
+ obj.style.transform="translateX(-50%)";
+ game.appendChild(obj);
+ objects.push({el:obj,lane:l,y:-60,type:obj.className});
+}
+
+function start(){
+ cancelAnimationFrame(animation);
+ objects.forEach(o=>o.el.remove());
+ objects=[];
+ lane=1;
+ score=0;
+ speed=4;
+ lastSpawn=0;
+ lastTime=0;
+ running=true;
+ player.style.left="calc(50% - 24px)";
+ scoreText.textContent=0;
+ message.textContent="Ayo balapan! 🏁";
+ animation=requestAnimationFrame(loop);
+}
+
+function loop(time){
+ if(!running)return;
+ let delta=lastTime?Math.min((time-lastTime)/16.67,2):1;
+ lastTime=time;
+
+ lastSpawn+=delta;
+ if(lastSpawn>Math.max(32,75-score/3)){
+  spawn();
+  lastSpawn=0;
+ }
+
+ objects.forEach((o,i)=>{
+  o.y+=speed*delta;
+  o.el.style.top=o.y+"px";
+
+  if(o.y>420 && o.y<510 && o.lane===lane){
+   if(o.type==="star"){
+    score+=10;
+    scoreText.textContent=score;
+    o.el.remove();
+    objects.splice(i,1);
+    return;
+   }else{
+    endGame();
+    return;
+   }
+  }
+
+  if(o.y>550){
+   o.el.remove();
+   objects.splice(i,1);
+  }
+ });
+
+ speed=Math.min(9,4+score/100);
+ animation=requestAnimationFrame(loop);
+}
+
+function endGame(){
+ running=false;
+ cancelAnimationFrame(animation);
+ if(score>best){
+  best=score;
+  localStorage.setItem("motogpBest",best);
+  bestText.textContent=best;
+ }
+ message.textContent="🏆 Balapan selesai! Skor: "+score;
+ document.getElementById("start").textContent="🔄 MAIN LAGI";
+}
+
+document.getElementById("start").onclick=start;
+</script>
+</body>
+</html>
